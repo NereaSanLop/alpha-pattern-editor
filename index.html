@@ -26,17 +26,48 @@
         </section>
         <section>
           <h2>Color</h2>
-          <label class="color-label">Color personalizado <input id="color" type="color" value="#6550c7"></label>
+          <div class="color-label">
+            <label for="color-hex">Color HEX</label>
+            <input id="color-hex" type="text" value="#6550c7" maxlength="7" spellcheck="false" autocomplete="off" aria-describedby="color-status">
+            <input id="color" type="color" value="#6550c7" aria-label="Elegir color visualmente">
+          </div>
+          <output id="color-status" aria-live="polite"></output>
           <div id="palette" class="palette" aria-label="Colores disponibles"></div>
           <fieldset id="paint-tools">
             <legend>Herramienta de pintura</legend>
             <div class="paint-options">
-              <label><input type="radio" name="paint-tool" value="1" checked> 1×1</label>
-              <label><input type="radio" name="paint-tool" value="2"> 2×2</label>
-              <label><input type="radio" name="paint-tool" value="3"> 3×3</label>
-              <label><input type="radio" name="paint-tool" value="0"> Cubo</label>
+              <label title="Pincel 1×1">
+                <input type="radio" name="paint-tool" value="1" aria-label="Pincel 1×1" checked>
+                <span class="tool-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="8" height="8" rx="1"/></svg></span>
+              </label>
+              <label title="Pincel 2×2">
+                <input type="radio" name="paint-tool" value="2" aria-label="Pincel 2×2">
+                <span class="tool-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="1"/><path d="M12 5v14M5 12h14"/></svg></span>
+              </label>
+              <label title="Pincel 3×3">
+                <input type="radio" name="paint-tool" value="3" aria-label="Pincel 3×3">
+                <span class="tool-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M9 3v18m6-18v18M3 9h18M3 15h18"/></svg></span>
+              </label>
+              <label title="Cubo">
+                <input type="radio" name="paint-tool" value="0" aria-label="Cubo">
+                <span class="tool-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 12 7-7 8 8-6 6a2 2 0 0 1-3 0l-6-6a1 1 0 0 1 0-1ZM10 5 7 2M4 12h13m4 3s-2 2.5-2 4a2 2 0 0 0 4 0c0-1.5-2-4-2-4Z"/></svg></span>
+              </label>
+              <label title="Cuentagotas">
+                <input type="radio" name="paint-tool" value="pick" aria-label="Cuentagotas">
+                <span class="tool-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m13 7 4-4a2.8 2.8 0 0 1 4 4l-4 4m-6-5 7 7m-6-6-8 8-1 5 5-1 8-8M5 15h7"/></svg></span>
+              </label>
             </div>
           </fieldset>
+        </section>
+        <section>
+          <h2>Importar patrón</h2>
+          <form id="import-form">
+            <label for="import-text">Patrón en texto</label>
+            <textarea id="import-text" rows="5" wrap="off" spellcheck="false" required aria-describedby="import-hint" placeholder="--bb--"></textarea>
+            <p id="import-hint">Pega una fila por línea. Para conservar los colores, añade una línea en blanco y después la leyenda, por ejemplo <code>b #cf4381</code>.</p>
+            <button class="secondary" type="submit">Importar al lienzo</button>
+            <output id="import-status" aria-live="polite"></output>
+          </form>
         </section>
       </aside>
       <section class="editor">
@@ -58,9 +89,14 @@
       <div class="text-pattern">
         <div class="editor-head">
           <h3><label for="pattern-text">Patrón en texto</label></h3>
-          <button id="copy-pattern" class="secondary">Copiar texto</button>
+          <div class="copy-actions">
+            <button id="download-text" class="secondary">Descargar TXT</button>
+            <button id="copy-with-colors" class="secondary">Copiar con colores</button>
+            <button id="copy-pattern" class="secondary">Copiar sin colores</button>
+          </div>
         </div>
         <textarea id="pattern-text" rows="8" readonly wrap="off" spellcheck="false"></textarea>
+        <textarea id="plain-pattern-text" rows="8" readonly wrap="off" spellcheck="false" aria-label="Patrón sin leyenda de colores" hidden></textarea>
         <output id="copy-status" aria-live="polite"></output>
       </div>
     </section>

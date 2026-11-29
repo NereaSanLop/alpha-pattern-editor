@@ -1,6 +1,8 @@
 const get = (id) => document.getElementById(id);
 const grid = get('grid');
 const color = get('color');
+const hex = get('color-hex');
+const tools = get('paint-tools');
 const result = get('result');
 const background = '#ffffff';
 const history = [];
@@ -11,6 +13,7 @@ let focused = 0;
 let drag = null;
 let hovered = null;
 let previewCells = [];
+let lastPaintTool = tools.querySelector('input:checked');
 
 function showStitch(button, index, value) {
   button.style.backgroundColor = value;
@@ -48,6 +51,10 @@ function paint(index, stroke) {
 }
 
 function forEachAffectedStitch(index, stroke, visit) {
+  if (stroke.size === 'pick') {
+    visit(index);
+    return;
+  }
   if (stroke.size === 0) {
     const original = stitches[index];
     if (original === stroke.color) return;
@@ -84,8 +91,17 @@ function paintArea(index, stroke) {
 }
 
 function createStroke() {
-  const tool = get('paint-tools').querySelector('input:checked');
-  return { color: color.value, size: Number(tool.value), changed: false };
+  const { value } = tools.querySelector('input:checked');
+  return { color: color.value, size: value === 'pick' ? value : Number(value), changed: false };
+}
+
+function useTool(index, stroke) {
+  if (stroke.size === 'pick') {
+    lastPaintTool.checked = true;
+    setColor(stitches[index]);
+    return;
+  }
+  paintArea(index, stroke);
 }
 
 function updatePreview(index, force = false) {
@@ -95,7 +111,7 @@ function updatePreview(index, force = false) {
   hovered = index;
   if (index === null) return;
   const stroke = drag ?? createStroke();
-  grid.style.setProperty('--preview-color', stroke.color);
+  grid.style.setProperty('--preview-color', stroke.size === 'pick' ? stitches[index] : stroke.color);
   forEachAffectedStitch(index, stroke, (position) => {
     const button = grid.children[position];
     button.classList.add('paint-preview');
@@ -141,9 +157,9 @@ grid.addEventListener('pointerdown', (event) => {
   event.preventDefault();
   focusStitch(index);
   const stroke = createStroke();
-  paintArea(index, stroke);
+  useTool(index, stroke);
   if (event.pointerType === 'mouse') updatePreview(index, true);
-  if (stroke.size === 0) return;
+  if (stroke.size === 0 || stroke.size === 'pick') return;
   drag = { ...stroke, pointer: event.pointerId, last: index };
   grid.setPointerCapture(event.pointerId);
 });
@@ -183,7 +199,7 @@ grid.addEventListener('lostpointercapture', (event) => {
 grid.addEventListener('click', (event) => {
   const index = Number(event.target.dataset.index);
   if (event.detail !== 0 || !Number.isInteger(index)) return;
-  paintArea(index, createStroke());
+  useTool(index, createStroke());
   updatePreview(hovered, true);
 });
 
@@ -206,10 +222,7 @@ const swatches = presets.map((preset) => {
   button.style.backgroundColor = preset;
   button.title = preset;
   button.setAttribute('aria-label', `Color ${preset}`);
-  button.addEventListener('click', () => {
-    color.value = preset;
-    updatePalette();
-  });
+  button.addEventListener('click', () => setColor(preset));
   get('palette').append(button);
   return button;
 });
@@ -219,8 +232,112 @@ function updatePalette() {
   updatePreview(hovered, true);
 }
 
-color.addEventListener('input', updatePalette);
-get('paint-tools').addEventListener('change', () => updatePreview(hovered, true));
+function setColor(value) {
+  color.value = value;
+  hex.value = color.value;
+  get('color-status').textContent = '';
+  hex.removeAttribute('aria-invalid');
+  updatePalette();
+}
+
+function parseHex(value) {
+  const digits = value.trim().replace(/^#/, '');
+  if (!/^[0-9a-f]{6}$/i.test(digits)) return null;
+  return `#${digits.toLowerCase()}`;
+}
+
+color.addEventListener('input', () => setColor(color.value));
+hex.addEventListener('input', () => {
+  const value = parseHex(hex.value);
+  if (value) {
+    color.value = value;
+    updatePalette();
+  }
+  hex.removeAttribute('aria-invalid');
+  get('color-status').textContent = '';
+});
+hex.addEventListener('change', () => {
+  const value = parseHex(hex.value);
+  if (value) {
+    setColor(value);
+  } else {
+    hex.setAttribute('aria-invalid', 'true');
+    get('color-status').textContent = `Escribe seis dígitos HEX. Sigue activo ${color.value}.`;
+  }
+});
+tools.addEventListener('change', () => {
+  const tool = tools.querySelector('input:checked');
+  if (tool.value !== 'pick') lastPaintTool = tool;
+  updatePreview(hovered, true);
+});
+
+function parsePattern(text) {
+  const [drawing, ...legendBlocks] = text.trim().split(/\r?\n[ \t]*\r?\n/);
+  const lines = drawing.split(/\r?\n/);
+  const token = /\[[1-9]\d*\]|[A-Za-z-]/g;
+  const maxWidth = Number(get('width').max);
+  const maxHeight = Number(get('height').max);
+  if (lines.length > maxHeight) throw new Error(`El patrón admite hasta ${maxHeight} filas.`);
+  const pattern = lines.map((line, index) => {
+    const cleaned = line.trim().replace(/^\\|\\$/g, '');
+    const cells = cleaned.match(token) ?? [];
+    if (cells.length === 0 || cells.join('') !== cleaned) {
+      throw new Error(`La fila ${index + 1} contiene símbolos no válidos.`);
+    }
+    if (cells.length > maxWidth) throw new Error(`El patrón admite hasta ${maxWidth} columnas.`);
+    return cells;
+  });
+  const width = pattern[0].length;
+  if (pattern.some((row) => row.length !== width)) {
+    throw new Error('Todas las filas deben tener el mismo número de puntadas.');
+  }
+
+  const palette = new Map();
+  const reserved = new Set();
+  for (const line of legendBlocks.join('\n').split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const entry = line.trim().match(/^(\[[1-9]\d*\]|[A-Za-z-])\s+(#?[0-9a-fA-F]{6})$/);
+    if (!entry || palette.has(entry[1])) {
+      throw new Error('Usa una entrada HEX por símbolo en la leyenda, por ejemplo b #cf4381.');
+    }
+    const value = parseHex(entry[2]);
+    palette.set(entry[1], value);
+    reserved.add(value);
+  }
+
+  let nextColor = 0;
+  const cells = pattern.flat().map((symbol) => {
+    if (!palette.has(symbol)) {
+      let value;
+      do {
+        value = presets[nextColor] ?? `#${((nextColor * 0x9e3779) & 0xffffff).toString(16).padStart(6, '0')}`;
+        nextColor++;
+      } while (reserved.has(value));
+      palette.set(symbol, value);
+      reserved.add(value);
+    }
+    return palette.get(symbol);
+  });
+  return { width, height: pattern.length, cells };
+}
+
+get('import-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const status = get('import-status');
+  let imported;
+  try {
+    imported = parsePattern(get('import-text').value);
+  } catch (error) {
+    status.textContent = error.message;
+    return;
+  }
+  remember();
+  ({ width: columns, height: rows, cells: stitches } = imported);
+  drag = null;
+  focused = 0;
+  renderGrid();
+  status.textContent = `Patrón importado · ${columns} × ${rows}`;
+});
 
 get('undo').addEventListener('click', () => {
   ({ columns, rows, stitches } = history.pop());
@@ -293,12 +410,14 @@ get('generate').addEventListener('click', () => {
   get('details').textContent = `${columns} hilos base · ${rows} filas · ${stitches.length} puntadas`;
   const legend = get('legend');
   const symbols = new Map();
+  const legendLines = [];
   const letters = '-bcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
   legend.replaceChildren();
   colors.forEach((count, value) => {
     const index = symbols.size;
     const symbol = letters[index] ?? `[${index + 1}]`;
     symbols.set(value, symbol);
+    legendLines.push(`${symbol} ${value}`);
     const item = document.createElement('li');
     const chip = document.createElement('span');
     chip.className = 'chip';
@@ -308,38 +427,54 @@ get('generate').addEventListener('click', () => {
     item.append(chip, code, `${value} · ${count}`);
     legend.append(item);
   });
-  get('pattern-text').value = Array.from({ length: rows }, (_, row) => {
+  const drawing = Array.from({ length: rows }, (_, row) => {
     const start = row * columns;
     return stitches.slice(start, start + columns).map((value) => symbols.get(value)).join('');
   }).join('\n');
+  get('pattern-text').value = `${drawing}\n\n${legendLines.join('\n')}`;
+  const plain = get('plain-pattern-text');
+  plain.value = drawing;
+  plain.hidden = true;
   get('copy-status').textContent = '';
   drawPattern(colors);
   result.hidden = false;
   get('result-title').focus();
 });
 
-get('copy-pattern').addEventListener('click', async () => {
-  const field = get('pattern-text');
+async function copyPattern(withColors) {
+  const field = get(withColors ? 'pattern-text' : 'plain-pattern-text');
   const status = get('copy-status');
   try {
     await navigator.clipboard.writeText(field.value);
     status.textContent = 'Patrón copiado.';
   } catch {
+    field.hidden = false;
     field.focus();
     field.select();
     status.textContent = 'Texto seleccionado. Usa el comando de copiar de tu dispositivo.';
   }
-});
+}
+
+get('copy-pattern').addEventListener('click', () => copyPattern(false));
+get('copy-with-colors').addEventListener('click', () => copyPattern(true));
+
+function downloadFile(blob, filename) {
+  if (!blob) return;
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 get('download').addEventListener('click', () => {
-  get('pattern').toBlob((blob) => {
-    if (!blob) return;
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = 'patron-alpha.png';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-  });
+  get('pattern').toBlob((blob) => downloadFile(blob, 'patron-alpha.png'));
+});
+
+get('download-text').addEventListener('click', () => {
+  const blob = new Blob([get('pattern-text').value], { type: 'text/plain;charset=utf-8' });
+  downloadFile(blob, 'patron-alpha.txt');
 });
 
 renderGrid();
