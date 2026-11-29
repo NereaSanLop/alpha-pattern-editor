@@ -468,13 +468,24 @@ function downloadFile(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function downloadName(extension) {
+  const title = get('pattern-name').value.trim()
+    .replace(/\.(png|txt)$/i, '')
+    .replace(/[<>:"/\\|?*\x00-\x1f]/g, '-')
+    .replace(/^[.\s]+|[.\s]+$/g, '');
+  const reserved = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i;
+  const base = title && reserved.test(title) ? `patron-${title}` : title || 'patron-alpha';
+  return `${base}.${extension}`;
+}
+
 get('download').addEventListener('click', () => {
-  get('pattern').toBlob((blob) => downloadFile(blob, 'patron-alpha.png'));
+  const filename = downloadName('png');
+  get('pattern').toBlob((blob) => downloadFile(blob, filename));
 });
 
 get('download-text').addEventListener('click', () => {
   const blob = new Blob([get('pattern-text').value], { type: 'text/plain;charset=utf-8' });
-  downloadFile(blob, 'patron-alpha.txt');
+  downloadFile(blob, downloadName('txt'));
 });
 
 renderGrid();

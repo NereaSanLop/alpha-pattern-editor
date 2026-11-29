@@ -14,7 +14,7 @@ Open [`index.html`](index.html) in a browser. The editor runs locally with plain
 ## Save and reopen a pattern
 
 1. Click **Generar patrón** to see the numbered knot diagram and the text pattern. The knot directions alternate by row.
-2. Click **Descargar TXT** to save `patron-alpha.txt` with its HEX color legend. You can also use **Copiar con colores** to copy the same text. Use **Descargar PNG** to save the knot diagram as an image.
+2. Enter an optional title in **Título para la descarga** to name the downloaded files. Click **Descargar TXT** to save the editable pattern with its HEX color legend or **Descargar PNG** to save the knot diagram as an image. Use **Copiar con colores** to copy the TXT contents.
 3. To continue editing later, open the TXT file, copy its full contents, and paste them into **Importar patrón**. Click **Importar al lienzo** to rebuild the grid with the saved dimensions and colors.
 
 Save your pattern before refreshing or closing the page. The editor keeps the current grid in memory.

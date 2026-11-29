@@ -70,6 +70,8 @@ input[type=color] { cursor: pointer; width: 44px; height: 32px; background: whit
 }
 .editor-foot { margin-top: 16px; }
 #result { margin-top: 20px; }
+.download-options { margin-top: 14px; align-items: end; }
+#pattern-name { display: block; width: min(100%, 32ch); margin-top: 6px; padding: 8px; border: 1px solid var(--border); border-radius: 8px; }
 .diagram canvas { display: block; margin-inline: auto; }
 .text-pattern { margin-top: 20px; }
 .text-pattern h3 { margin: 0; }
